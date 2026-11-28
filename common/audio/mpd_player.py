@@ -82,6 +82,10 @@ class MPDAudioPlayback:
         self.connect()
         self.client.volume(-step)
 
+    def set_volume(self, level):
+        self.connect()
+        self.client.setvol(max(0, min(100, int(level))))
+
     def get_volume(self):
         self.connect()
         return int(self.client.status().get("volume", 0))

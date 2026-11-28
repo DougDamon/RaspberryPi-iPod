@@ -1,3 +1,5 @@
+from time import monotonic
+from common.hardware.battery import BatteryMonitor
 from gpiozero import Button
 from common.config.settings import ConfigService
 import common.pipodgui_navigation as piPodGUI
@@ -19,8 +21,10 @@ displayButton2 = Button(22, pull_up=True, bounce_time=0.05)
 displayButton3 = Button(23, pull_up=True, bounce_time=0.05)
 displayButton4 = Button(27, pull_up=True, bounce_time=0.05)
 
-volumeUpWasPressed = False
-volumeDownWasPressed = False
+volume_direction = 0
+volume_repeat_at = 0.0
+volume_hold_delay = 0.5
+volume_repeat_interval = 0.25
 
 displayButton1WasPressed = False
 displayButton2WasPressed = False
@@ -33,6 +37,7 @@ is_running = True
 
 piPodGUI = piPodGUI.piPodGUINavigation()
 clock = piPodGUI.getClock()
+battery_monitor = BatteryMonitor()
 
 # Music
 currentPosition = 0
@@ -47,34 +52,41 @@ NextTrackSet = False
 #MainScreenUIElements = {'NowPlaying' : 1 ,  'Music' : 2,  'OTR' : 3, 'Audiobooks' : 4, 'Games' :  5,  'Management' : 6}
 while is_running:
     clock.tick(60)
+    battery_reading = battery_monitor.poll()
+    if battery_reading is not None:
+        piPodGUI.setBatteryStatus(*battery_reading)
     encoderActivity = piPodGUI.getEncoderActivity()
     if encoderActivity != None:
         piPodGUI.EncoderNavigation(encoderActivity)
 
-    # Volume Up
-    volumeUpIsPressed = volumeUpButton.is_pressed
-    
-    if volumeUpIsPressed and not volumeUpWasPressed:
-        piPodGUI.VolumeUp()
-    
-    volumeUpWasPressed = volumeUpIsPressed
-    
-    
-    # Volume Down
-    volumeDownIsPressed = volumeDownButton.is_pressed
-    
-    if volumeDownIsPressed and not volumeDownWasPressed:
-        print('vol down')
-        piPodGUI.VolumeDown()
-    
-    volumeDownWasPressed = volumeDownIsPressed
-    
-    
+    # Side volume buttons: immediate step, then repeat while held.
+    up_pressed = volumeUpButton.is_pressed
+    down_pressed = volumeDownButton.is_pressed
+    direction = int(up_pressed) - int(down_pressed)
+    now = monotonic()
+
+    if direction != volume_direction:
+        if volume_direction:
+            piPodGUI.saveVolume()
+        volume_direction = direction
+        if direction:
+            if direction > 0:
+                piPodGUI.VolumeUp()
+            else:
+                piPodGUI.VolumeDown()
+            volume_repeat_at = now + volume_hold_delay
+    elif direction and now >= volume_repeat_at:
+        if direction > 0:
+            piPodGUI.VolumeUp()
+        else:
+            piPodGUI.VolumeDown()
+        volume_repeat_at = monotonic() + volume_repeat_interval
+
     # PiTFT Button 1 - GPIO16
     displayButton1IsPressed = displayButton1.is_pressed
     
     if displayButton1IsPressed and not displayButton1WasPressed:
-        print("Display Button 1 pressed - GPIO16")
+        piPodGUI.displayButtonPressed(1)
     
     displayButton1WasPressed = displayButton1IsPressed
     
@@ -83,7 +95,7 @@ while is_running:
     displayButton2IsPressed = displayButton2.is_pressed
     
     if displayButton2IsPressed and not displayButton2WasPressed:
-        print("Display Button 2 pressed - GPIO22")
+        piPodGUI.displayButtonPressed(2)
     
     displayButton2WasPressed = displayButton2IsPressed
     
@@ -92,7 +104,7 @@ while is_running:
     displayButton3IsPressed = displayButton3.is_pressed
     
     if displayButton3IsPressed and not displayButton3WasPressed:
-        print("Display Button 3 pressed - GPIO23")
+        piPodGUI.displayButtonPressed(3)
     
     displayButton3WasPressed = displayButton3IsPressed
     
@@ -101,7 +113,7 @@ while is_running:
     displayButton4IsPressed = displayButton4.is_pressed
     
     if displayButton4IsPressed and not displayButton4WasPressed:
-        print("Display Button 4 pressed - GPIO27")
+        piPodGUI.displayButtonPressed(4)
     
     displayButton4WasPressed = displayButton4IsPressed    
         
@@ -182,6 +194,8 @@ while is_running:
             piPodGUI.clearDirty()
             piPodGUI.clearPositionDirty()
      
+battery_monitor.close()
+piPodGUI.saveVolume()
 volumeUpButton.close()
 volumeDownButton.close()
 

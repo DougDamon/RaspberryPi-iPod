@@ -21,7 +21,9 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
         self.browsing_queue_name = None
         self.playback_origin = None
         self.browsing_artist = None
+        self.encoder_seek_presses = {}
         
+        self.restorePlayback()
         self.setMainScreenElementDefault()
         self.MainScreenShow()
     
@@ -49,6 +51,8 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
     def setCurrentScreen(self,  ScreenName):
         # Check id Screen is a configured 
         if ScreenName in self.Screens:
+            if ScreenName != self.CurrentScreen:
+                self.encoder_seek_presses.clear()
             self.PreviousScreen = self.CurrentScreen
             self.CurrentScreen = ScreenName
         else:
@@ -224,9 +228,6 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
                     self.CurrentScreenElement
                 )
             case 'Download':
-                self.navigationPath.append(
-                    'Tools'
-                )
             
                 self.setCurrentScreenElement(
                     'Download',
@@ -766,6 +767,21 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
             self.ToolsScreenShow
         )
     
+    def displayButtonPressed(self, button):
+        if button == 1:
+            self.goHome()
+        elif button == 2:
+            if self.CurrentScreen != 'Main':
+                self.goBack()
+        elif button == 3 and self.CurrentScreen != 'NowPlaying':
+            # Use the existing Now Playing entry point without changing playback.
+            if self.CurrentTrackId is None:
+                return
+            self.goHome()
+            self.setCurrentScreenElement('Main', 'NowPlaying')
+            self.selectMainScreenElement()
+        # Info and Lock are deliberately inactive for now.
+
     def goHome(self):
         """
         Return to the Main screen from the current screen.
@@ -894,6 +910,10 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
                 
             case 'Tools':
                 self.showToolsFromBack()
+            case 'Import':
+                self.showDirectListFromBack('Import', self.ScreenNavigation.get('Import', []), self.ImportScreenShow)
+            case 'Download':
+                self.showDirectListFromBack('Download', self.ScreenNavigation.get('Download', []), self.DownloadScreenShow)
                 
             case _:
                 print("Back target not implemented:", previous_screen)
@@ -1014,22 +1034,26 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
                     case 'Press':
                         pass
                 
-            case 'Left':
-                match controlAction:
-                    case 'Release':
-                        self.goBack()
-                    case 'Press':
-                        pass
-            
-            # Right means "forward/proceed" in menus.
-            # On NowPlaying, treat Right as a media-control shortcut for next track.
-            # This can be revisited later if the control model changes.
-            case 'Right':
-                match controlAction:
-                    case 'Release':
-                        if self.CurrentScreen == 'NowPlaying':
-                            self.NextTrackNowPlaying()
+            case 'Left' | 'Right':
+                if controlAction == 'Press':
+                    self.encoder_seek_presses[control] = {
+                        'screen': self.CurrentScreen, 'held': False
+                    }
+                elif controlAction == 'Hold':
+                    press = self.encoder_seek_presses.get(control)
+                    if press and press['screen'] == 'NowPlaying' and self.CurrentScreen == 'NowPlaying':
+                        press['held'] = True
+                        self.seekNowPlaying(-5 if control == 'Left' else 5)
+                elif controlAction == 'Release':
+                    press = self.encoder_seek_presses.pop(control, None)
+                    if not press or press['screen'] != self.CurrentScreen or press['held']:
+                        return
+                    if self.CurrentScreen == 'NowPlaying':
+                        if control == 'Left':
+                            self.PreviousTrackNowPlaying()
                         else:
-                            self.Select()
-                    case 'Press':
-                        pass
+                            self.NextTrackNowPlaying()
+                    elif control == 'Left':
+                        self.goBack()
+                    else:
+                        self.Select()

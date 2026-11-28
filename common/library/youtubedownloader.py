@@ -208,6 +208,14 @@ class YouTubeDownloader():
             i += 1
         return trackNumber
 
+    @staticmethod
+    def safePathComponent(value):
+        # Keep metadata unchanged; sanitize only filesystem components.
+        value = str(value).replace('/', '-').replace('\x00', '')
+        if value in ('', '.', '..'):
+            return 'Unknown'
+        return value
+
     def getFileSystemDirectoryName(
         self,
         rootMusicDirectory,
@@ -226,8 +234,8 @@ class YouTubeDownloader():
     
         return os.path.join(
             rootMusicDirectory,
-            artist,
-            track['album']['name']
+            self.safePathComponent(artist),
+            self.safePathComponent(track['album']['name'])
         )
 
     def getFileSystemTrackName(self,  album, track,  codec):
@@ -253,7 +261,7 @@ class YouTubeDownloader():
         else:
             fileSystemTrackName = artist + '_' + trackName + '_' + sVidID
 
-        return fileSystemTrackName + '.' + codec
+        return self.safePathComponent(fileSystemTrackName) + '.' + codec
 
     def downloadAudioFromYouTube(self, yt_url):
         # yt_dl only seems to work with a relative changing manually to '~' from current directory

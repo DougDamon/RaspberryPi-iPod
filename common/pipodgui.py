@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 #import time
 import datetime
 import random
@@ -27,6 +28,7 @@ class piPodGUI(AudioPlayback, MusicDB):
         # Use one database instance for playback and UI state.
         self.musicDB = self
         self.playback_queue_loaded = False
+        self.restorePlaybackSettings()
         pygame.display.set_caption('piPod')
         
         # piPod config file
@@ -130,8 +132,12 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.now_playing_position_font = self.ui_title_font
         
         self.now_playing_position_area = pygame.Rect(0, 185, 320, 23)
+        self.volume_file = Path(self.configuration.HomeDirectory) / ".piPod" / "volume.txt"
+        self.saved_volume = None
         self.volume_level = self.mpd.get_volume()
+        self.restoreVolume()
         self.battery_level = None
+        self.power_status = 'unknown'
         
         self.list_row_height = 30
         self.list_top = 29
@@ -207,19 +213,63 @@ class piPodGUI(AudioPlayback, MusicDB):
         volume_text = '?' if level is None or level < 0 else f'{level}%'
         surface.blit(self.ui_small_font.render(volume_text, True, color), (92, 4))
 
-        # Unknown battery level until Witty Pi integration is implemented.
+        # Battery area stays clear of the menu-position counter.
+        status = self.power_status
         pygame.draw.rect(surface, color, (266, 4, 38, 14), 1, border_radius=2)
         pygame.draw.rect(surface, color, (305, 8, 3, 6))
-        if self.battery_level is None:
-            label = self.ui_small_font.render('?', True, color)
-            surface.blit(label, label.get_rect(center=(285, 11)))
-        else:
-            width = round(32 * max(0, min(100, self.battery_level)) / 100)
+        if status == 'charging':
+            pygame.draw.polygon(surface, color,
+                                [(285, 5), (278, 12), (284, 12),
+                                 (282, 18), (292, 9), (286, 9)])
+            label = self.ui_small_font.render('Chg', True, color)
+            surface.blit(label, label.get_rect(midright=(261, 11)))
+        elif status == 'full':
+            pygame.draw.rect(surface, color, (269, 7, 32, 8))
+            label = self.ui_small_font.render('Full', True, color)
+            surface.blit(label, label.get_rect(midright=(261, 11)))
+        elif status == 'battery' and self.battery_level is not None:
+            width = round(32 * self.battery_level / 100)
             if width:
                 pygame.draw.rect(surface, color, (269, 7, width, 8))
+            label = self.ui_small_font.render(f'{self.battery_level}%', True, color)
+            surface.blit(label, label.get_rect(midright=(261, 11)))
+        else:
+            label = self.ui_small_font.render('?', True, color)
+            surface.blit(label, label.get_rect(center=(285, 11)))
+            if status == 'external_unknown':
+                label = self.ui_small_font.render('USB', True, color)
+                surface.blit(label, label.get_rect(midright=(261, 11)))
+
+    def setBatteryStatus(self, level, power_status):
+        if (level, power_status) != (self.battery_level, self.power_status):
+            self.battery_level = level
+            self.power_status = power_status
+            self.markDirty()
+
+    def drawPiTFTButtons(self, surface, screen_name=None):
+        if screen_name is None:
+            screen_name = self.CurrentScreen
+        now_playing = screen_name == 'NowPlaying'
+        labels = ('Home', 'Back', 'Info' if now_playing else 'Now Playing', 'Lock')
+        surface.fill(self.ui_background, pygame.Rect(0, 212, 320, 28))
+        for index, label in enumerate(labels):
+            rect = pygame.Rect(2 + index * 80, 214, 76, 25)
+            enabled = (index < 2 or (index == 2 and not now_playing))
+            selected = now_playing and label in ('Home', 'Back') and self.CurrentScreenElement == label
+            color = self.ui_text if enabled else self.ui_text.lerp(self.ui_background, 0.55)
+            if selected:
+                pygame.draw.rect(surface, self.ui_selected, rect)
+            pygame.draw.rect(surface, self.ui_selection_border if selected else color, rect, 1)
+            text = self.ui_small_font.render(label, True, self.ui_selected_text if selected else color)
+            if text.get_width() > rect.width - 4:
+                width = rect.width - 4
+                height = max(1, round(text.get_height() * width / text.get_width()))
+                text = pygame.transform.smoothscale(text, (width, height))
+            surface.blit(text, text.get_rect(center=rect.center))
 
     def updateDisplay(self):
         self.drawStatusBar(self.window_surface)
+        self.drawPiTFTButtons(self.window_surface)
         self.framebuffer_display.update_full(
             self.window_surface
     )
@@ -368,19 +418,6 @@ class piPodGUI(AudioPlayback, MusicDB):
             "forward"
         )
     
-        self.drawNowPlayingControl(
-            pygame.Rect(10, 214, 50, 25),
-            "Back",
-            "Back"
-        )
-    
-        self.drawNowPlayingControl(
-            pygame.Rect(65, 214, 50, 25),
-            "Home",
-            "Home"
-        )
-    
-    
     def drawNowPlayingPositionDirect(self):
         area = self.now_playing_position_area
         surface = self.now_playing_surface
@@ -456,6 +493,7 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.drawStatusBar(self.now_playing_surface)
         self.drawNowPlayingControls()
         self.drawNowPlayingPositionDirect()
+        self.drawPiTFTButtons(self.now_playing_surface, "NowPlaying")
     
 #        print("UPDATING FULL FRAMEBUFFER")
         self.framebuffer_display.update_full(
@@ -468,6 +506,7 @@ class piPodGUI(AudioPlayback, MusicDB):
     def drawDirectList(self, screen_name, items):
         self.window_surface.fill(self.list_background)
         self.drawStatusBar(self.window_surface)
+        self.drawPiTFTButtons(self.window_surface, screen_name)
     
         if len(items) == 0:
             message = self.list_font.render(
@@ -562,10 +601,7 @@ class piPodGUI(AudioPlayback, MusicDB):
     
         self.window_surface.blit(
             position_text,
-            (
-                310 - position_text.get_width(),
-                220
-            )
+            position_text.get_rect(center=(185, 11))
         )
     
         self.framebuffer_display.update_full(
@@ -772,6 +808,7 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.window_surface.blit(skipped, (12, 90))
         self.window_surface.blit(errors, (12, 120))
         self.window_surface.blit(back, (12, 190))
+        self.drawPiTFTButtons(self.window_surface, "ImportResult")
     
         self.framebuffer_display.update_full(
             self.window_surface
@@ -810,32 +847,66 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.pauseTrack()
         self.markDirty()
     
+    def restoreVolume(self):
+        try:
+            level = int(self.volume_file.read_text().strip())
+            if not 0 <= level <= 100:
+                raise ValueError('Saved volume is outside 0–100')
+            self.mpd.set_volume(level)
+            self.volume_level = self.mpd.get_volume()
+            self.saved_volume = level
+        except FileNotFoundError:
+            pass  # Keep MPD's current level on the first run.
+        except Exception as error:
+            print('Could not restore volume:', error)
+
+    def saveVolume(self):
+        level = self.volume_level
+        if level is None or not 0 <= level <= 100 or level == self.saved_volume:
+            return
+        try:
+            self.volume_file.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.volume_file.with_suffix('.tmp')
+            temporary.write_text(f'{level}\n')
+            temporary.replace(self.volume_file)
+            self.saved_volume = level
+        except OSError as error:
+            print('Could not save volume:', error)
+
+    def adjustVolume(self, step):
+        try:
+            current = self.mpd.get_volume()
+            if not 0 <= current <= 100:
+                return
+            target = max(0, min(100, current + step))
+            if target != current:
+                self.mpd.set_volume(target)
+            level = self.mpd.get_volume()
+            if level != self.volume_level:
+                self.volume_level = level
+                self.markDirty()
+        except Exception as error:
+            print('Could not adjust volume:', error)
+
     def VolumeUp(self):
-        self.mpd.volume_up()
-        self.volume_level = self.mpd.get_volume()
-        self.markDirty()
-    
-    
+        self.adjustVolume(5)
+
     def VolumeDown(self):
-        self.mpd.volume_down()
-        self.volume_level = self.mpd.get_volume()
-        self.markDirty()
-    
-        
-    
-    
-    
-    
+        self.adjustVolume(-5)
+
     def RepeatOff(self):
         self.setRepeatOff()
+        self.savePlaybackSettings()
         self.markDirty()
     
     def RepeatOn(self):
         self.setRepeatPlaylist()
+        self.savePlaybackSettings()
         self.markDirty()
         
     def RepeatOne(self):
         self.setRepeatOne()
+        self.savePlaybackSettings()
         self.markDirty()
         
     def reorderPlaybackQueue(self, shuffle):
@@ -888,11 +959,13 @@ class piPodGUI(AudioPlayback, MusicDB):
     def ShuffleOff(self):
         if self.reorderPlaybackQueue(False):
             self.Shuffle = 'Off'
+            self.savePlaybackSettings()
         self.markDirty()
 
     def ShuffleOn(self):
         if self.reorderPlaybackQueue(True):
             self.Shuffle = 'On'
+            self.savePlaybackSettings()
         self.markDirty()
 #    def setCurrentPlaylist(self, PlaylistId):
 #        self.CurrentPlaylistId = PlaylistId
@@ -948,21 +1021,95 @@ class piPodGUI(AudioPlayback, MusicDB):
         if self.CurrentScreen == 'NowPlaying':
             self.drawNowPlayingDirect()
  
+    def restorePlaybackSettings(self):
+        settings = self.getTable('PlaybackSettings').all()
+        if settings:
+            saved = settings[0]
+            if saved.get('Shuffle') in ('On', 'Off'):
+                self.Shuffle = saved['Shuffle']
+            if saved.get('Repeat') in ('On', 'Off', 'One'):
+                self.Repeat = saved['Repeat']
+        else:
+            # Older versions saved queue order but not the shuffle flag.
+            queue = self.getCurrentPlaylist()
+            if not queue.empty and {'CurrentPlaybackOrder', 'TrackPlaybackOrder'}.issubset(queue.columns):
+                self.Shuffle = 'On' if (queue['CurrentPlaybackOrder'] != queue['TrackPlaybackOrder']).any() else 'Off'
+
+    def savePlaybackSettings(self):
+        table = self.getTable('PlaybackSettings')
+        settings = {'Shuffle': self.Shuffle, 'Repeat': self.Repeat}
+        if len(table):
+            table.update(settings)
+        else:
+            table.insert(settings)
+
+    def restorePlayback(self):
+        if self.playback_queue_loaded:
+            return True
+        try:
+            # Do not let MPD continue playing automatically on startup.
+            if self.mpd.is_playing():
+                self.mpd.pause()
+            self.setAudioPlayingStatus(False)
+            queue = self.getCurrentPlaylist()
+            current = self.getCurrentTrack()
+            if queue.empty or current.empty:
+                return False
+            track = current.iloc[0]
+            track_id = track['TrackId']
+            if track_id not in queue['TrackId'].values:
+                raise ValueError('Saved track is not in the saved queue')
+            position = max(0, float(track.get('CurrentPosition', 0)))
+            duration = float(track.get('DurationSeconds', 0))
+            if duration > 0:
+                position = min(position, max(0, duration - 1))
+            self.mpd.shuffle_off()
+            {'Off': self.setRepeatOff, 'On': self.setRepeatPlaylist,
+             'One': self.setRepeatOne}[self.Repeat]()
+            # The database queue is already sorted by CurrentPlaybackOrder.
+            # Reuse MPD's queue if it matches, otherwise restore it unchanged.
+            paths = []
+            for track_id_in_queue in queue['TrackId']:
+                row = self.getTrackFromDB(track_id_in_queue).iloc[0]
+                paths.append(self.getMPDTrackPath(row['FileLocation'], row['FileName']))
+            selected = list(queue['TrackId']).index(track_id)
+            entries = self.mpd.get_playlist_entries()
+            if ([entry['file'] for entry in entries] != paths or
+                    self.mpd.get_playlist_position() != selected or
+                    self.mpd.get_state() != 'pause'):
+                # Prevent a brief audible burst while selecting the saved song.
+                volume = self.mpd.get_volume()
+                if 0 <= volume <= 100:
+                    self.mpd.set_volume(0)
+                try:
+                    self.setTrackList(queue, track_id)
+                finally:
+                    if 0 <= volume <= 100:
+                        self.mpd.set_volume(volume)
+            self.mpd.seek_current(position)
+            if self.mpd.is_playing():
+                self.mpd.pause()
+            self.setAudioPlayingStatus(False)
+            self.CurrentTrackId = track_id
+            self.LastMPDFile = self.mpd.get_current_file()
+            self.StartPlaybackPosition = 0
+            self.playback_queue_loaded = True
+            self.savePlaybackSettings()
+            return True
+        except Exception as error:
+            print('Could not restore playback:', error)
+            try:
+                self.mpd.pause()
+            except Exception:
+                pass
+            self.setAudioPlayingStatus(False)
+            return False
+
     def NowPlayingScreenShow(self):
         # Opening the screen must not reload a running or paused queue.
-        if not self.playback_queue_loaded:
-            dfCurrentTrack = self.getCurrentTrack()
-            dfCurrentPlaylist = self.getCurrentPlaylist()
-            if dfCurrentTrack.empty or dfCurrentPlaylist.empty:
-                self.drawNowPlayingDirect()
-                return
-            self.CurrentTrackId = dfCurrentTrack.iloc[0]['TrackId']
-            current_file = self.mpd.get_current_file()
-            if not (self.getAudioPlayingStatus() and
-                    self.getTrackIdFromMPDPath(current_file) == self.CurrentTrackId):
-                self.setTrackList(dfCurrentPlaylist, self.CurrentTrackId)
-            self.playback_queue_loaded = True
-            self.ShuffleOff()
+        if not self.playback_queue_loaded and not self.restorePlayback():
+            self.drawNowPlayingDirect()
+            return
         self.LastMPDFile = self.mpd.get_current_file()
         self.StartPlaybackPosition = 0
         self.getAudioPlayingStatus()
@@ -970,6 +1117,32 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.markDirty()
 
         
+    def seekNowPlaying(self, seconds):
+        # Seek within the current track without rebuilding the queue.
+        if not self.playback_queue_loaded or self.CurrentTrackId is None:
+            return
+        try:
+            status = self.mpd.status()
+            state = status.get('state')
+            if state not in ('play', 'pause'):
+                return
+            duration = float(status.get('duration', self.CurrentDurationSeconds))
+            if duration <= 0:
+                return
+            elapsed = float(status.get('elapsed', 0))
+            # Leave a small margin at the end to avoid seeking past the track.
+            target = max(0.0, min(max(0.0, duration - 1.0), elapsed + seconds))
+            if abs(target - elapsed) < 0.01:
+                return
+            self.mpd.seek_current(target)
+            if state == 'pause' and self.mpd.is_playing():
+                self.mpd.pause()
+            self.getAudioPlayingStatus()
+            self.StartPlaybackPosition = 0
+            self.updateCurrentPosition()
+        except Exception as error:
+            print('Could not seek current track:', error)
+
     def NextTrackNowPlaying(self):
         self.nextTrack()
         self.LastMPDFile = self.mpd.get_current_file()

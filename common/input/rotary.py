@@ -1,6 +1,6 @@
 import board
 from adafruit_seesaw import seesaw, rotaryio, digitalio
-#import time
+import time
 
 class RotaryEncoder():
     def __init__(self):
@@ -36,6 +36,10 @@ class RotaryEncoder():
         self.button_names = ["Select", "Up", "Left", "Down", "Right"]
         self.button_states = [self.select_held, self.up_held, self.left_held, self.down_held, self.right_held]
     
+        self.hold_delay = 0.5
+        self.hold_interval = 0.25
+        self.next_hold = {}
+
     def getEncoderActivity(self):
         self.position = self.wheel.position
     
@@ -51,11 +55,21 @@ class RotaryEncoder():
             self.last_position = self.position
             return {'Wheel': 'Down'}
     
+        now = time.monotonic()
         for b in range(self.button_count):
-            if not self.buttons[b].value and self.button_states[b] is False:
+            pressed = not self.buttons[b].value
+            name = self.button_names[b]
+            if pressed and not self.button_states[b]:
                 self.button_states[b] = True
-                return {self.button_names[b]: 'Press'}
-    
-            if self.buttons[b].value and self.button_states[b] is True:
+                if name in ('Left', 'Right'):
+                    self.next_hold[b] = now + self.hold_delay
+                return {name: 'Press'}
+
+            if not pressed and self.button_states[b]:
                 self.button_states[b] = False
-                return {self.button_names[b]: 'Release'}
+                self.next_hold.pop(b, None)
+                return {name: 'Release'}
+
+            if pressed and b in self.next_hold and now >= self.next_hold[b]:
+                self.next_hold[b] = now + self.hold_interval
+                return {name: 'Hold'}
