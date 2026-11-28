@@ -42,10 +42,6 @@ class MPDAudioPlayback:
             self.connect()
             return self.client.status()
 
-    def update_library(self):
-        self.connect()
-        return self.client.update()
-        
     def current_song(self):
         self.connect()
         return self.client.currentsong()
@@ -112,6 +108,7 @@ class MPDAudioPlayback:
 
     def add_track(self, path):
         self.connect()
+        print(f"MPD ADD PATH: {path}")
         self.client.add(path)
     
     def add_tracks(self, paths):
@@ -119,6 +116,7 @@ class MPDAudioPlayback:
         self.client.clear()
 
         for path in paths:
+            print(f"MPD ADD PATH: {path}")
             self.client.add(path)
 
     def play_position(self, position=0):
@@ -167,3 +165,22 @@ class MPDAudioPlayback:
     def get_playlist_length(self):
         status = self.status()
         return int(status.get("playlistlength", 0))
+
+    def get_playlist_entries(self):
+        self.connect()
+        return self.client.playlistinfo()
+
+    def reorder_playlist(self, song_ids):
+        self.connect()
+        current = [str(entry['id']) for entry in self.client.playlistinfo()]
+        desired = [str(song_id) for song_id in song_ids]
+        if len(current) != len(desired) or set(current) != set(desired):
+            raise ValueError('Requested order does not match the MPD queue')
+
+        # Move by stable MPD song ID, not by a changing queue position.
+        # This leaves the current song and its playback position intact.
+        for position, song_id in enumerate(desired):
+            if current[position] != song_id:
+                previous = current.index(song_id)
+                self.client.moveid(song_id, position)
+                current.insert(position, current.pop(previous))

@@ -1,10 +1,10 @@
 import os
 #import time
 import datetime
+import random
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 
-import json
 import pygame
 
 #from pygame.font import Font
@@ -14,6 +14,7 @@ from io import BytesIO
 from PIL import  Image
 from common.ui.framebuffer_display import FramebufferDisplay
 from common.config.settings import ConfigService
+from common.config.theme import ThemeService
 from common.audio.player import AudioPlayback
 from common.library.music_database import MusicDB
 #from common.input.rotary import RotaryEncoder
@@ -23,6 +24,9 @@ class piPodGUI(AudioPlayback, MusicDB):
 #        super().__init__
         AudioPlayback.__init__(self)
         MusicDB.__init__(self)
+        # Use one database instance for playback and UI state.
+        self.musicDB = self
+        self.playback_queue_loaded = False
         pygame.display.set_caption('piPod')
         
         # piPod config file
@@ -30,13 +34,12 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.Screens = self.configuration.Screens
         self.ScreenNavigation = self.configuration.ScreenNavigation
         
-        # Existing theme file (navigation font)
-        themeFile =os.path.join(self.configuration.ThemeDirectory,  self.configuration.ThemeFile)
+        self.theme = ThemeService(self.configuration)
         
         # Pygame display setup
         self.window_surface = pygame.display.set_mode((320, 240))
         self.background = pygame.Surface((320, 240))
-        self.background.fill(pygame.Color('aquamarine'))
+        self.background.fill(self.theme.get_color('background'))
 
         
         
@@ -86,16 +89,28 @@ class piPodGUI(AudioPlayback, MusicDB):
         )
         
         # Shared direct-framebuffer UI appearance
-        self.ui_background = pygame.Color("aquamarine")
-        self.ui_text = pygame.Color("black")
-        self.ui_selected = pygame.Color("white")
-        
-        self.ui_font = self.getThemeFont(themeFile, "@navigation_buttons")
-        self.ui_small_font = pygame.font.SysFont(None, 16)
-        self.ui_title_font = pygame.font.SysFont(None, 20)
-        self.ui_info_font = pygame.font.SysFont(None, 17)
-        self.ui_control_font = pygame.font.SysFont(None, 18)
-        
+        self.ui_background = self.theme.get_color('background')
+        self.ui_text = self.theme.get_color('text')
+        self.ui_selected = self.theme.get_color('selected_fill')
+        self.ui_selected_text = self.theme.get_color('selected_text')
+        self.ui_selection_border = self.theme.get_color('selection_border')
+
+        self.ui_font = self.theme.get_font('navigation')
+        self.ui_small_font = self.theme.get_font('small')
+        self.ui_title_font = self.theme.get_font('title')
+        self.ui_info_font = self.theme.get_font('info')
+        self.ui_control_font = self.theme.get_font('control')
+
+        # Load theme icons once, rather than on every redraw.
+        self.now_playing_icons = {}
+        for name in ('play', 'pause', 'forward', 'rewind',
+                     'repeat_off', 'repeat_on', 'repeat_one',
+                     'shuffle_off', 'shuffle_on'):
+            try:
+                self.now_playing_icons[name] = self.theme.get_icon(name).convert_alpha()
+            except (OSError, pygame.error) as error:
+                print(f"Unable to load icon {name}: {error}")
+
         # Direct list appearance
         self.list_background = self.ui_background
         self.list_text = self.ui_text
@@ -114,13 +129,15 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.now_playing_control_font = self.ui_control_font
         self.now_playing_position_font = self.ui_title_font
         
-        self.now_playing_position_area = pygame.Rect(0, 176, 320, 24)
+        self.now_playing_position_area = pygame.Rect(0, 185, 320, 23)
+        self.volume_level = self.mpd.get_volume()
+        self.battery_level = None
         
         self.list_row_height = 30
-        self.list_top = 5
+        self.list_top = 29
         self.list_left = 12
         self.list_width = 296
-        self.list_visible_rows = 7
+        self.list_visible_rows = 6
         
         self.list_first_visible = {
             "Main": 0,
@@ -144,38 +161,6 @@ class piPodGUI(AudioPlayback, MusicDB):
             "errors": 0,
         }
         
-    def getThemeFont(self, theme_file, style_name):
-        with open(theme_file, "r") as theme:
-            theme_data = json.load(theme)
-    
-        font_config = theme_data[style_name]["font"]
-    
-        font_size = int(
-            font_config["size"]
-        )
-    
-        bold = (
-            font_config.get("bold", "0") == "1"
-        )
-    
-        italic = (
-            font_config.get("italic", "0") == "1"
-        )
-    
-        if bold and "bold_path" in font_config:
-            font_path = font_config["bold_path"]
-        else:
-            font_path = font_config["regular_path"]
-    
-        font = pygame.font.Font(
-            font_path,
-            font_size
-        )
-    
-        font.set_italic(italic)
-    
-        return font
-    
     def getClock(self):
         return pygame.time.Clock()
       
@@ -200,7 +185,41 @@ class piPodGUI(AudioPlayback, MusicDB):
     def isPositionDirty(self):
         return self.needs_position_redraw
     
+    def drawStatusBar(self, surface):
+        color = self.ui_text
+        surface.fill(self.ui_background, pygame.Rect(0, 0, 320, 24))
+        pygame.draw.line(surface, color, (8, 23), (312, 23))
+
+        # Speaker and eight volume segments.
+        pygame.draw.polygon(surface, color,
+                            [(12, 8), (17, 8), (24, 3),
+                             (24, 17), (17, 12), (12, 12)])
+        level = self.volume_level
+        for index in range(8):
+            rect = pygame.Rect(31 + index * 7, 5, 5, 12)
+            pygame.draw.rect(surface, color, rect, 1)
+            if level is not None and level >= 0:
+                fraction = max(0, min(1, level * 8 / 100 - index))
+                height = round(10 * fraction)
+                if height:
+                    pygame.draw.rect(surface, color,
+                                     (rect.x + 1, rect.bottom - 1 - height, 3, height))
+        volume_text = '?' if level is None or level < 0 else f'{level}%'
+        surface.blit(self.ui_small_font.render(volume_text, True, color), (92, 4))
+
+        # Unknown battery level until Witty Pi integration is implemented.
+        pygame.draw.rect(surface, color, (266, 4, 38, 14), 1, border_radius=2)
+        pygame.draw.rect(surface, color, (305, 8, 3, 6))
+        if self.battery_level is None:
+            label = self.ui_small_font.render('?', True, color)
+            surface.blit(label, label.get_rect(center=(285, 11)))
+        else:
+            width = round(32 * max(0, min(100, self.battery_level)) / 100)
+            if width:
+                pygame.draw.rect(surface, color, (269, 7, width, 8))
+
     def updateDisplay(self):
+        self.drawStatusBar(self.window_surface)
         self.framebuffer_display.update_full(
             self.window_surface
     )
@@ -224,7 +243,7 @@ class piPodGUI(AudioPlayback, MusicDB):
         if Seconds < 3600:
             return str(datetime.timedelta(seconds=Seconds))[-5:]
         else:
-            return str(datetime.timedelta(seconds=self.Seconds))
+            return str(datetime.timedelta(seconds=Seconds))
     def getNavigationPath(self):  
         return self.navigationPath
     
@@ -256,7 +275,7 @@ class piPodGUI(AudioPlayback, MusicDB):
         )
         
         
-    def drawNowPlayingControl(self, rect, text, element_name):
+    def drawNowPlayingControl(self, rect, text, element_name, icon_name=None):
         selected = (
             self.CurrentScreenElement == element_name
         )
@@ -270,17 +289,26 @@ class piPodGUI(AudioPlayback, MusicDB):
     
         pygame.draw.rect(
             self.now_playing_surface,
-            self.now_playing_text,
+            self.ui_selection_border if selected else self.now_playing_text,
             rect,
             1
         )
     
-        label = self.now_playing_control_font.render(
-            text,
-            True,
-            self.now_playing_text
-        )
-    
+        icon = self.now_playing_icons.get(icon_name)
+        if icon is not None:
+            # Fit inside the existing control without stretching the image.
+            scale = min((rect.width - 4) / icon.get_width(),
+                        (rect.height - 4) / icon.get_height())
+            size = (max(1, round(icon.get_width() * scale)),
+                    max(1, round(icon.get_height() * scale)))
+            label = pygame.transform.smoothscale(icon, size)
+        else:
+            label = self.now_playing_control_font.render(
+                text,
+                True,
+                self.ui_selected_text if selected else self.now_playing_text
+            )
+
         label_x = (
             rect.x
             + (rect.width - label.get_width()) // 2
@@ -298,23 +326,26 @@ class piPodGUI(AudioPlayback, MusicDB):
         
     def drawNowPlayingControls(self):
         self.drawNowPlayingControl(
-            pygame.Rect(10, 130, 65, 25),
+            pygame.Rect(10, 162, 55, 20),
             f"Shf {self.Shuffle}",
-            "Shuffle"
+            "Shuffle",
+            f"shuffle_{self.Shuffle.lower()}"
         )
     
         repeat_text = f"Rpt {self.Repeat}"
     
         self.drawNowPlayingControl(
-            pygame.Rect(80, 130, 75, 25),
+            pygame.Rect(75, 162, 55, 20),
             repeat_text,
-            "Repeat"
+            "Repeat",
+            f"repeat_{self.Repeat.lower()}"
         )
     
         self.drawNowPlayingControl(
-            pygame.Rect(160, 120, 45, 50),
+            pygame.Rect(150, 130, 47, 40),
             "<<",
-            "Rewind"
+            "Rewind",
+            "rewind"
         )
     
         play_text = (
@@ -324,25 +355,27 @@ class piPodGUI(AudioPlayback, MusicDB):
         )
     
         self.drawNowPlayingControl(
-            pygame.Rect(210, 120, 45, 50),
+            pygame.Rect(204, 130, 47, 40),
             play_text,
-            "Play/Pause"
+            "Play/Pause",
+            "pause" if self.getAudioPlayingStatus() else "play"
         )
     
         self.drawNowPlayingControl(
-            pygame.Rect(260, 120, 45, 50),
+            pygame.Rect(258, 130, 47, 40),
             ">>",
-            "Forward"
+            "Forward",
+            "forward"
         )
     
         self.drawNowPlayingControl(
-            pygame.Rect(10, 210, 50, 25),
+            pygame.Rect(10, 214, 50, 25),
             "Back",
             "Back"
         )
     
         self.drawNowPlayingControl(
-            pygame.Rect(65, 210, 50, 25),
+            pygame.Rect(65, 214, 50, 25),
             "Home",
             "Home"
         )
@@ -350,70 +383,30 @@ class piPodGUI(AudioPlayback, MusicDB):
     
     def drawNowPlayingPositionDirect(self):
         area = self.now_playing_position_area
-    
-        self.now_playing_surface.fill(
-            self.now_playing_background,
-            area
-        )
-    
-        position_rect = pygame.Rect(
-            2,
-            178,
-            56,
-            20
-        )
-    
-        progress_rect = pygame.Rect(
-            58,
-            180,
-            200,
-            15
-        )
-    
-        duration_rect = pygame.Rect(
-            263,
-            178,
-            55,
-            20
-        )
-    
-        self.drawNowPlayingText(
-            self.CurrentPositionFormat,
-            self.now_playing_position_font,
-            position_rect.topleft
-        )
-    
-        pygame.draw.rect(
-            self.now_playing_surface,
-            self.now_playing_text,
-            progress_rect,
-            1
-        )
-    
-        fill_width = int(
-            progress_rect.width
-            * (self.CurrentPositionPercent / 100)
-        )
-    
+        surface = self.now_playing_surface
+        surface.fill(self.now_playing_background, area)
+
+        progress_rect = pygame.Rect(60, 190, 200, 12)
+        center_y = progress_rect.centery
+
+        for text, center_x in ((self.CurrentPositionFormat, 29),
+                               (self.CurrentDurationFormat, 291)):
+            label = self.now_playing_position_font.render(
+                str(text), True, self.now_playing_text
+            )
+            surface.blit(label, label.get_rect(center=(center_x, center_y)))
+
+        pygame.draw.rect(surface, self.now_playing_text, progress_rect, 1)
+        interior = progress_rect.inflate(-2, -2)
+        percent = max(0, min(100, self.CurrentPositionPercent))
+        fill_width = int(interior.width * percent / 100)
         if fill_width > 0:
             pygame.draw.rect(
-                self.now_playing_surface,
-                self.now_playing_text,
-                pygame.Rect(
-                    progress_rect.x,
-                    progress_rect.y,
-                    fill_width,
-                    progress_rect.height
-                )
+                surface, self.now_playing_text,
+                pygame.Rect(interior.x, interior.y, fill_width, interior.height)
             )
-    
-        self.drawNowPlayingText(
-            self.CurrentDurationFormat,
-            self.now_playing_position_font,
-            duration_rect.topleft
-        )
-    
-    
+
+
     def drawNowPlayingDirect(self):
 #        print("ABOUT TO DRAW NOW PLAYING")
         self.now_playing_surface.fill(
@@ -422,44 +415,45 @@ class piPodGUI(AudioPlayback, MusicDB):
     
         album_art = pygame.transform.smoothscale(
             self.CurrentAlbumArt,
-            (150, 150)
+            (130, 130)
         )
     
         self.now_playing_surface.blit(
             album_art,
-            (5, 0)
+            (5, 28)
         )
     
         self.drawNowPlayingText(
             self.CurrentTitle,
             self.now_playing_title_font,
-            (165, 5)
+            (148, 29)
         )
     
         self.drawNowPlayingText(
             self.CurrentArtist,
             self.now_playing_info_font,
-            (165, 30)
+            (148, 49)
         )
     
         self.drawNowPlayingText(
             self.CurrentAlbum,
             self.now_playing_info_font,
-            (165, 50)
+            (148, 68)
         )
     
         self.drawNowPlayingText(
             self.CurrentGenre,
             self.now_playing_info_font,
-            (165, 70)
+            (148, 87)
         )
     
         self.drawNowPlayingText(
             self.CurrentPlaylist,
             self.now_playing_info_font,
-            (165, 90)
+            (148, 106)
         )
     
+        self.drawStatusBar(self.now_playing_surface)
         self.drawNowPlayingControls()
         self.drawNowPlayingPositionDirect()
     
@@ -473,6 +467,7 @@ class piPodGUI(AudioPlayback, MusicDB):
     
     def drawDirectList(self, screen_name, items):
         self.window_surface.fill(self.list_background)
+        self.drawStatusBar(self.window_surface)
     
         if len(items) == 0:
             message = self.list_font.render(
@@ -483,7 +478,7 @@ class piPodGUI(AudioPlayback, MusicDB):
     
             self.window_surface.blit(
                 message,
-                (12, 10)
+                (12, 30)
             )
     
             self.framebuffer_display.update_full(
@@ -540,7 +535,7 @@ class piPodGUI(AudioPlayback, MusicDB):
             if item_index == selected_index:
                 pygame.draw.rect(
                     self.window_surface,
-                    self.ui_text,
+                    self.ui_selection_border,
                     row_rect,
                     2
                 )
@@ -548,7 +543,7 @@ class piPodGUI(AudioPlayback, MusicDB):
             label = self.list_font.render(
                 str(item),
                 True,
-                self.list_text
+                self.ui_selected_text if item_index == selected_index else self.list_text
             )
     
             self.window_surface.blit(
@@ -771,10 +766,11 @@ class piPodGUI(AudioPlayback, MusicDB):
             self.list_text
         )
     
-        self.window_surface.blit(title, (12, 10))
-        self.window_surface.blit(imported, (12, 50))
-        self.window_surface.blit(skipped, (12, 80))
-        self.window_surface.blit(errors, (12, 110))
+        self.drawStatusBar(self.window_surface)
+        self.window_surface.blit(title, (12, 30))
+        self.window_surface.blit(imported, (12, 60))
+        self.window_surface.blit(skipped, (12, 90))
+        self.window_surface.blit(errors, (12, 120))
         self.window_surface.blit(back, (12, 190))
     
         self.framebuffer_display.update_full(
@@ -816,10 +812,14 @@ class piPodGUI(AudioPlayback, MusicDB):
     
     def VolumeUp(self):
         self.mpd.volume_up()
+        self.volume_level = self.mpd.get_volume()
+        self.markDirty()
     
     
     def VolumeDown(self):
         self.mpd.volume_down()
+        self.volume_level = self.mpd.get_volume()
+        self.markDirty()
     
         
     
@@ -838,14 +838,61 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.setRepeatOne()
         self.markDirty()
         
+    def reorderPlaybackQueue(self, shuffle):
+        # Keep MPD's queue and the database's playback order synchronized.
+        # Move existing MPD song IDs; never clear, reload or seek the queue.
+        tracks = self.getCurrentPlaylist()
+        if tracks.empty:
+            return False
+
+        try:
+            tracks = tracks.sort_values('TrackPlaybackOrder')
+            original = []
+            for _, row in tracks.iterrows():
+                track_id = row['TrackId']
+                track = self.getTrackFromDB(track_id).iloc[0]
+                path = self.getMPDTrackPath(track['FileLocation'], track['FileName'])
+                original.append((track_id, path))
+
+            entries = self.mpd.get_playlist_entries()
+            by_path = {entry['file']: entry['id'] for entry in entries}
+            if (len(entries) != len(original) or
+                    len(by_path) != len(entries) or
+                    len({track_id for track_id, _ in original}) != len(original) or
+                    set(by_path) != {path for _, path in original}):
+                print('Cannot reorder playback: MPD queue does not uniquely match the active track list.')
+                return False
+
+            ordered = [(track_id, by_path[path]) for track_id, path in original]
+            if shuffle:
+                current_id = str(self.mpd.current_song().get('id', ''))
+                current = [item for item in ordered if str(item[1]) == current_id]
+                if not current:
+                    print('Cannot shuffle playback: no current MPD track.')
+                    return False
+                remaining = [item for item in ordered if str(item[1]) != current_id]
+                random.shuffle(remaining)
+                ordered = current + remaining
+
+            # Random mode must be off: the explicit queue defines the order.
+            self.mpd.shuffle_off()
+            self.mpd.reorder_playlist([song_id for _, song_id in ordered])
+            for position, (track_id, _) in enumerate(ordered, start=1):
+                self.setCurrentPlaybackOrder(track_id, position)
+        except Exception as error:
+            print('Could not reorder playback queue:', error)
+            return False
+
+        return True
+
     def ShuffleOff(self):
-        self.Shuffle = 'Off'
-        self.unshuffleCurrentPlaylist()
+        if self.reorderPlaybackQueue(False):
+            self.Shuffle = 'Off'
         self.markDirty()
-        
+
     def ShuffleOn(self):
-        self.Shuffle = 'On'
-        self.shuffleCurrentPlaylist()
+        if self.reorderPlaybackQueue(True):
+            self.Shuffle = 'On'
         self.markDirty()
 #    def setCurrentPlaylist(self, PlaylistId):
 #        self.CurrentPlaylistId = PlaylistId
@@ -858,7 +905,11 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.CurrentTrackId = TrackId
         dfTrack = self.getTrackFromDB(self.CurrentTrackId)
         CurrentDurationSeconds = dfTrack['DurationSeconds'][0].item()
-        self.setCurrentTrack(self.CurrentTrackId, CurrentDurationSeconds)
+        self.setCurrentTrack(self.CurrentTrackId, CurrentDurationSeconds, 0, 0)
+        self.StartPlaybackPosition = 0
+        self.CurrentPosition = 0
+        self.CurrentPositionPercent = 0
+        self.CurrentPositionFormat = '00:00'
 
     def refreshNowPlayingDisplay(self):
         currentTrackID3 = self.getTrackID3Tags(self.CurrentTrackId)
@@ -898,45 +949,26 @@ class piPodGUI(AudioPlayback, MusicDB):
             self.drawNowPlayingDirect()
  
     def NowPlayingScreenShow(self):
-        dfCurrentTrack = self.getCurrentTrack()
-        self.CurrentTrackId = dfCurrentTrack['TrackId'][0]
-        self.StartPlaybackPosition = dfCurrentTrack['CurrentPosition'][0].item()
-        self.CurrentPosition = dfCurrentTrack['CurrentPosition'][0].item()
-        self.CurrentPositionFormat = self.formatTrackTime(self.CurrentPosition)
-        
-        currentTrackID3 = self.getTrackID3Tags(self.CurrentTrackId)
-        currentPlaylist = self.getCurrentPlaylistInfo()
-        currentArtwork = currentTrackID3['artwork'] 
-        bytesCurrentImage = currentArtwork.first.data
-        pilCurrentImage = Image.open(BytesIO(bytesCurrentImage))
-        
-        pilCurrentImage = pilCurrentImage.resize((150, 150), 0)
-        self.CurrentAlbumArt =  pygame.image.frombytes(pilCurrentImage.tobytes('raw'), (150, 150), 'RGB')
-        self.CurrentTitle = str(currentTrackID3['title'])
-        self.CurrentArtist = str(currentTrackID3['artist'])
-        self.CurrentAlbum = str(currentTrackID3['album'])
-        self.CurrentGenre = str(currentTrackID3['genre'])
-        self.CurrentPlaylist = currentPlaylist.loc[0]['Playlist']
-       
-        self.CurrentDurationSeconds = round(float(str(currentTrackID3['#length'])))
-        self.CurrentDurationFormat = self.formatTrackTime(self.CurrentDurationSeconds)
-        
-        
-        dfCurrentPlaylist = self.getCurrentPlaylist()
-
-        self.setTrackList(
-            dfCurrentPlaylist,
-            self.CurrentTrackId
-        )
+        # Opening the screen must not reload a running or paused queue.
+        if not self.playback_queue_loaded:
+            dfCurrentTrack = self.getCurrentTrack()
+            dfCurrentPlaylist = self.getCurrentPlaylist()
+            if dfCurrentTrack.empty or dfCurrentPlaylist.empty:
+                self.drawNowPlayingDirect()
+                return
+            self.CurrentTrackId = dfCurrentTrack.iloc[0]['TrackId']
+            current_file = self.mpd.get_current_file()
+            if not (self.getAudioPlayingStatus() and
+                    self.getTrackIdFromMPDPath(current_file) == self.CurrentTrackId):
+                self.setTrackList(dfCurrentPlaylist, self.CurrentTrackId)
+            self.playback_queue_loaded = True
+            self.ShuffleOff()
         self.LastMPDFile = self.mpd.get_current_file()
-        
-        if self.AutoPlayOnStart:
-            self.Play()
-        else:
-            self.Pause()
-        
-        self.drawNowPlayingDirect()
+        self.StartPlaybackPosition = 0
+        self.getAudioPlayingStatus()
+        self.refreshNowPlayingDisplay()
         self.markDirty()
+
         
     def NextTrackNowPlaying(self):
         self.nextTrack()
@@ -979,7 +1011,7 @@ class piPodGUI(AudioPlayback, MusicDB):
             return
     
         self.CurrentPosition = new_position
-        self.CurrentPositionPercent = (self.CurrentPosition / self.CurrentDurationSeconds) * 100
+        self.CurrentPositionPercent = (self.CurrentPosition / self.CurrentDurationSeconds) * 100 if self.CurrentDurationSeconds > 0 else 0
         self.CurrentPositionFormat = self.formatTrackTime(self.CurrentPosition)
     
         self.updateCurrentTrack(self.CurrentTrackId, self.CurrentPosition)
@@ -1113,11 +1145,9 @@ class piPodGUI(AudioPlayback, MusicDB):
         self.drawPlaylistTracksDirect()
 
     def getAdjustedCurrentPosition(self):
-        currentPosition = round(self.getCurrentPosition())
-        if currentPosition >= self.CurrentDurationSeconds:
-            return self.CurrentDurationSeconds
-        else:
-            return currentPosition + self.StartPlaybackPosition
+        return max(0, min(self.CurrentDurationSeconds,
+                          round(self.getCurrentPosition())))
+
         
     def getCurrentDuration(self):
         return self.CurrentDurationSeconds

@@ -52,3 +52,7 @@ Thumbs.db
 DRC.rpt
 _restore*
 
+#archive
+archive/
+common/audio/player_pygame_backup.py
+common/library/service.py

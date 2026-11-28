@@ -24,7 +24,8 @@ class ConfigService:
         
         #UI Attributes
         self.ThemeDirectory = os.path.join(self.HomeDirectory,  self.configuration['UI']['ThemeDirectory'])
-        self.ThemeFile = self.configuration['UI']['ThemeFile']
+        self.ThemeName = self.configuration['UI'].get('ThemeName', 'default')
+        self.ThemeFile = os.path.join(self.ThemeDirectory, self.ThemeName, 'theme.json')
         
         #UI Navigation
         self.ScreenNavigation = {}

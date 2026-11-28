@@ -1,0 +1,53 @@
+{
+    "name": "Default",
+    "colors": {
+        "background": "lightblue",
+        "text": "black",
+        "selected_text": "red",
+        "selection_border": "black",
+        "selected_fill": "white"
+    },
+    "fonts": {
+        "navigation": {
+            "path": "/usr/share/fonts/truetype/freefont/FreeMono.ttf",
+            "size": 20,
+            "bold": false,
+            "italic": false
+        },
+        "small": {
+            "name": null,
+            "size": 16,
+            "bold": false,
+            "italic": false
+        },
+        "title": {
+            "name": null,
+            "size": 20,
+            "bold": false,
+            "italic": false
+        },
+        "info": {
+            "name": null,
+            "size": 17,
+            "bold": false,
+            "italic": false
+        },
+        "control": {
+            "name": null,
+            "size": 18,
+            "bold": false,
+            "italic": false
+        }
+    },
+    "icons": {
+        "play": "icons/play.png",
+        "pause": "icons/pause.png",
+        "forward": "icons/fast_forward.png",
+        "rewind": "icons/rewind.png",
+        "repeat_off": "icons/repeat_off.png",
+        "repeat_on": "icons/repeat_on.png",
+        "repeat_one": "icons/repeat_one.png",
+        "shuffle_off": "icons/shuffle_off.png",
+        "shuffle_on": "icons/shuffle_on.png"
+    }
+}

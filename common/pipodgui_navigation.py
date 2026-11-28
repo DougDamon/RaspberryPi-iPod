@@ -15,6 +15,12 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
         self.PreviousScreen = self.configuration.DefaultScreen
         self.PreviousScreenElement = self.configuration.DefaultElement
         self.ScreenReturnElement = {}
+        self.browsing_tracks = None
+        self.browsing_active_queue = False
+        self.browsing_queue_id = None
+        self.browsing_queue_name = None
+        self.playback_origin = None
+        self.browsing_artist = None
         
         self.setMainScreenElementDefault()
         self.MainScreenShow()
@@ -284,16 +290,14 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
             case 'AvailablePlaylists':
 #                print(f"self.CurrentPlaylistInfo: {self.CurrentPlaylistInfo},  {type(self.CurrentPlaylistInfo)}")
 
-                if self.CurrentPlaylistInfo.shape[0] == 0:
-                    playlistIndex = 0
-                else:
-                    playlistIndex = self.getScreenElementIndex(
-                        'AvailablePlaylists',
-                        self.CurrentPlaylistInfo.iloc[0]['Playlist']
-                    )
-
                 playlists = list(self.getAvailablePlaylists()['Playlist'])
+                if not playlists:
+                    return
                 self.ScreenNavigation['AvailablePlaylists'] = playlists
+                playlistIndex = 0
+                if self.CurrentPlaylistInfo is not None and not self.CurrentPlaylistInfo.empty:
+                    playlistIndex = self.getScreenElementIndex(
+                        'AvailablePlaylists', self.CurrentPlaylistInfo.iloc[0]['Playlist'])
 
                 self.setCurrentScreenElement(
                     'AvailablePlaylists',
@@ -420,31 +424,15 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
                 self.markDirty()
     
     def selectAvailablePlaylist(self):
-        """
-        Handle selection behavior for the Available Playlists screen.
-        """
-
-        self.navigationPath.append('AvailablePlaylists')
-
         selectedPlaylist = self.CurrentScreenElement
-        trackIndex = 0
+        selectedPlaylistId = self.getPlaylistIdbyNamefromDB(selectedPlaylist)
+        dfTracks = self.getSelectedPlaylistTracksFromDB(selectedPlaylistId)
+        if dfTracks.empty:
+            return
+        self.navigationPath.append('AvailablePlaylists')
+        self.ScreenReturnElement['AvailablePlaylists'] = selectedPlaylist
+        self.openTrackList(dfTracks, selectedPlaylistId, selectedPlaylist)
 
-        self.setCurrentScreen('PlaylistTracks')
-
-        selectedPlaylistId = self.musicDB.getPlaylistIdbyNamefromDB(selectedPlaylist)
-        self.setCurrentPlaylist(selectedPlaylistId)
-
-        tracks = list(self.getPlaylistTracks(self.CurrentPlaylistId)['Title'])
-#        print(f'tracks: {tracks}')
-
-        self.ScreenNavigation['PlaylistTracks'] = tracks
-        self.setCurrentScreenElement('PlaylistTracks', tracks[trackIndex])
-
-#        print(f'self.CurrentScreenElement: {self.CurrentScreenElement}')
-
-        self.AvailablePlaylistsScreenHide()
-        self.PlaylistTracksScreenShow()
-        self.setScreenElementSelected(self.CurrentScreenElement)
     
     def selectArtist(self):
         self.navigationPath.append('Artists')
@@ -455,7 +443,7 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
             "Artists"
         ] = selectedArtist
 
-        self.CurrentArtist = selectedArtist
+        self.browsing_artist = selectedArtist
         
         dfAlbums = self.getAlbumsByArtistFromDB(
             selectedArtist
@@ -486,31 +474,17 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
     def openTrackList(self, dfTracks, queue_id, queue_name):
         if dfTracks.empty:
             return
-    
-        self.setCurrentTrackList(
-            dfTracks,
-            queue_id,
-            queue_name
-        )
-    
-        tracks = list(
-            dfTracks["Title"]
-        )
-    
-        self.ScreenNavigation[
-            "PlaylistTracks"
-        ] = tracks
-    
-        self.setCurrentScreenElement(
-            "PlaylistTracks",
-            tracks[0]
-        )
-    
+        self.browsing_tracks = dfTracks.reset_index(drop=True).copy()
+        self.browsing_active_queue = False
+        self.browsing_queue_id = queue_id
+        self.browsing_queue_name = queue_name
+        tracks = list(self.browsing_tracks['Title'])
+        self.ScreenNavigation['PlaylistTracks'] = tracks
+        self.list_first_visible['PlaylistTracks'] = 0
+        self.setCurrentScreenElement('PlaylistTracks', tracks[0])
         self.PlaylistTracksScreenShow()
-    
-        self.setScreenElementSelected(
-            self.CurrentScreenElement
-        )
+        self.setScreenElementSelected(self.CurrentScreenElement)
+
     
     def selectAlbum(self):
         self.navigationPath.append('Albums')
@@ -549,15 +523,15 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
     
         if selectedItem == "All Tracks":
             dfTracks = self.getTracksByArtistFromDB(
-                self.CurrentArtist
+                self.browsing_artist
             )
     
-            queue_id = "artist:" + self.CurrentArtist
-            queue_name = self.CurrentArtist
+            queue_id = "artist:" + self.browsing_artist
+            queue_name = self.browsing_artist
     
         else:
             dfTracks = self.getTracksByArtistAndAlbumFromDB(
-                self.CurrentArtist,
+                self.browsing_artist,
                 selectedItem
             )
     
@@ -597,27 +571,53 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
         )
     
     def selectPlaylistTrack(self):
-        """
-        Handle selection behavior for the Playlist Tracks screen.
-        """
-
-        self.navigationPath.append('PlaylistTracks')
-
-        selectedTrack = self.CurrentScreenElement
-
-        self.setCurrentScreenElement('NowPlaying', 'Play/Pause')
-
-        selectedTrackId = self.getTrackIdFromCurrentPlaylistByTitle(
-            selectedTrack
-        )
-        if selectedTrackId is None:
+        if self.browsing_tracks is None or self.browsing_tracks.empty:
             return
-
-        self.setSelectedTrack(selectedTrackId)
-
+        index = self.CurrentScreenElementIndex
+        selectedTrackId = self.browsing_tracks.iloc[index]['TrackId']
+        # Compare against MPD, not a possibly stale screen title or DB record.
+        current_file = self.mpd.get_current_file()
+        same_track = (self.getAudioPlayingStatus() and
+                      self.getTrackIdFromMPDPath(current_file) == selectedTrackId)
+        if not same_track:
+            if self.browsing_active_queue and self.playback_queue_loaded:
+                # Selecting from the active queue must retain its existing order.
+                queue = self.getCurrentPlaylist().reset_index(drop=True)
+                matches = queue.index[queue['TrackId'] == selectedTrackId].tolist()
+                if not matches:
+                    return
+                self.mpd.play_position(matches[0])
+                self.mpd.pause()
+                self.setAudioPlayingStatus(False)
+                self.setSelectedTrack(selectedTrackId)
+            else:
+                shuffle_enabled = self.Shuffle == 'On'
+                self.setCurrentTrackList(self.browsing_tracks,
+                                         self.browsing_queue_id,
+                                         self.browsing_queue_name)
+                self.setSelectedTrack(selectedTrackId)
+                self.setTrackList(self.getCurrentPlaylist(), selectedTrackId)
+                self.playback_queue_loaded = True
+                self.playback_origin = {
+                    'tracks': self.browsing_tracks.copy(),
+                    'queue_id': self.browsing_queue_id,
+                    'queue_name': self.browsing_queue_name,
+                    'path': self.navigationPath.copy(),
+                    'return_elements': self.ScreenReturnElement.copy(),
+                    'artist': self.browsing_artist,
+                    'artist_albums': list(self.ScreenNavigation.get('ArtistAlbums', [])),
+                    'index': index,
+                }
+                if shuffle_enabled:
+                    self.Shuffle = 'Off'
+                    self.ShuffleOn()
+            self.LastMPDFile = self.mpd.get_current_file()
+        self.navigationPath.append('PlaylistTracks')
+        self.setCurrentScreenElement('NowPlaying', 'Play/Pause')
         self.PlaylistTracksScreenHide()
         self.NowPlayingScreenShow()
         self.setScreenElementSelected(self.CurrentScreenElement)
+
     
     def selectYouTubePlaylist(self):
         selected_title = self.CurrentScreenElement
@@ -777,33 +777,16 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
         self.setScreenElementUnselected(self.CurrentScreenElement)
         self.hideCurrentScreen()
 
+        self.navigationPath.clear()
         self.setCurrentScreen('Main')
         self.MainScreenShow()
         self.setMainScreenElementDefault()
         
     def showAvailablePlaylistsFromBack(self):
-        """
-        Restore the Available Playlists screen after Back navigation.
-        """
-    
         playlists = list(self.getAvailablePlaylists()['Playlist'])
-        self.ScreenNavigation['AvailablePlaylists'] = playlists
-    
-        if self.CurrentPlaylistInfo.shape[0] == 0:
-            playlist_index = 0
-        else:
-            playlist_index = self.getScreenElementIndex(
-                'AvailablePlaylists',
-                self.CurrentPlaylistInfo.iloc[0]['Playlist']
-            )
-    
-        self.setCurrentScreenElement(
-            'AvailablePlaylists',
-            playlists[playlist_index]
-        )
-    
-        self.AvailablePlaylistsScreenShow()
-        self.setScreenElementSelected(self.CurrentScreenElement)
+        self.showDirectListFromBack('AvailablePlaylists', playlists,
+                                    self.AvailablePlaylistsScreenShow)
+
 
     def showPlaylistTracksFromBack(self):
         tracks = self.ScreenNavigation.get(
@@ -842,6 +825,28 @@ class piPodGUINavigation(RotaryEncoder, piPodGUI):
 
 #        print("Back from screen:", self.CurrentScreen)
 #        print("navigationPath before back:", self.navigationPath)
+
+        if self.CurrentScreen == 'NowPlaying' and self.playback_origin is not None:
+            origin = self.playback_origin
+            self.navigationPath = origin['path'].copy()
+            self.ScreenReturnElement = origin['return_elements'].copy()
+            self.browsing_artist = origin['artist']
+            self.ScreenNavigation['ArtistAlbums'] = origin['artist_albums'].copy()
+            self.NowPlayingScreenHide()
+            # Only the return from Now Playing displays the active playback order.
+            tracks = self.getCurrentPlaylist()
+            if tracks.empty:
+                tracks = origin['tracks']
+            self.openTrackList(tracks, origin['queue_id'], origin['queue_name'])
+            self.browsing_active_queue = True
+            # Highlight the current track if it advanced since selection.
+            matches = self.browsing_tracks.index[
+                self.browsing_tracks['TrackId'] == self.CurrentTrackId].tolist()
+            index = matches[0] if matches else origin['index']
+            self.CurrentScreenElementIndex = index
+            self.CurrentScreenElement = self.ScreenNavigation['PlaylistTracks'][index]
+            self.drawPlaylistTracksDirect()
+            return
 
         if len(self.navigationPath) == 0:
             print("No previous screen. Staying on current screen.")
