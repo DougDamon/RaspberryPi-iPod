@@ -1,4 +1,5 @@
 from mpd import MPDClient, ConnectionError, CommandError
+from time import monotonic, sleep
 
 
 class MPDAudioPlayback:
@@ -41,7 +42,11 @@ class MPDAudioPlayback:
             self.connected = False
             self.connect()
             return self.client.status()
-
+            
+    def update_library(self):
+            self.connect()
+            return self.client.update()
+            
     def current_song(self):
         self.connect()
         return self.client.currentsong()
@@ -73,6 +78,27 @@ class MPDAudioPlayback:
     def seek_current(self, seconds):
         self.connect()
         self.client.seekcur(seconds)
+
+    def restore_position(self, position, seconds):
+        """Select and seek while the decoder is running; leave playback paused.
+
+        Caller is responsible for muting playback during restoration.
+        """
+        self.play_position(position)
+        try:
+            if seconds > 0:
+                deadline = monotonic() + 3.0
+                while True:
+                    try:
+                        self.connect()
+                        self.client.seek(position, seconds)
+                        break
+                    except CommandError as error:
+                        if 'not seekable' not in str(error).lower() or monotonic() >= deadline:
+                            raise
+                        sleep(0.05)
+        finally:
+            self.pause()
 
     def volume_up(self, step=5):
         self.connect()

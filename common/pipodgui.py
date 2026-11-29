@@ -1074,21 +1074,25 @@ class piPodGUI(AudioPlayback, MusicDB):
                 paths.append(self.getMPDTrackPath(row['FileLocation'], row['FileName']))
             selected = list(queue['TrackId']).index(track_id)
             entries = self.mpd.get_playlist_entries()
-            if ([entry['file'] for entry in entries] != paths or
-                    self.mpd.get_playlist_position() != selected or
-                    self.mpd.get_state() != 'pause'):
-                # Prevent a brief audible burst while selecting the saved song.
+            # A paused decoder may not yet be seekable. Keep audio muted
+            # until the saved position has been restored and MPD is paused.
+            queue_matches = [entry['file'] for entry in entries] == paths
+            status = self.mpd.status()
+            already_restored = (queue_matches and
+                                status.get('song') == str(selected) and
+                                status.get('state') == 'pause' and
+                                abs(float(status.get('elapsed', 0)) - position) < 1.0)
+            if not already_restored:
                 volume = self.mpd.get_volume()
                 if 0 <= volume <= 100:
                     self.mpd.set_volume(0)
                 try:
-                    self.setTrackList(queue, track_id)
+                    if not queue_matches:
+                        self.mpd.add_tracks(paths)
+                    self.mpd.restore_position(selected, position)
                 finally:
                     if 0 <= volume <= 100:
                         self.mpd.set_volume(volume)
-            self.mpd.seek_current(position)
-            if self.mpd.is_playing():
-                self.mpd.pause()
             self.setAudioPlayingStatus(False)
             self.CurrentTrackId = track_id
             self.LastMPDFile = self.mpd.get_current_file()

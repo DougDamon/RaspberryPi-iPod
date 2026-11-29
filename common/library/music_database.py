@@ -287,6 +287,13 @@ class MusicDB():
     
         if len(existing_track) > 0:
             track_id = existing_track[0]["TrackId"]
+            # Refresh the stored path when the downloaded file is verified.
+            if os.path.isfile(os.path.join(file_location, file_name)):
+                track_table.update({
+                    "FileLocation": file_location,
+                    "FileName": file_name,
+                    "LastUpdateDate": datetime.now().strftime("%m/%d/%Y, %H:%M:%S"),
+                }, where("TrackId") == track_id)
     
         else:
             track_id = str(uuid.uuid4())

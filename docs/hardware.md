@@ -19,6 +19,7 @@ Working prototype of a Raspberry Pi Zero 2 W portable media player using a 2.2" 
 - Interface:
 - Driver/library: fbcp (not sure if this is actually required for this use case)
 - GPIO pins used: SCK, MOSI, MISO, CE0, CE1, 25
+- Add fbcon=map:1 to /boot/firmware/cmdline.txt - This disables the framebuffer cursor.  There will be a small black box with a flashing cursor on the bottom of every screen if this step is skipped.
 - Notes: I followed these instructions for installation https://learn.adafruit.com/adafruit-2-2-pitft-hat-320-240-primary-display-for-raspberry-pi/easy-install
 	
 	Should I also be using pin 24 for reset?  It might be a good idea

@@ -1,7 +1,7 @@
 piPod — Current Development Backlog
 1. Current issues
-- [ ] Playback restoration: Fix MPD seekcur: Not seekable error.
-- [ ] Battery indicator: Investigate why it has returned to ?.
+- [x] Playback restoration: Fix MPD seekcur: Not seekable error.
+- [x] Battery indicator: Investigate why it has returned to ?.
 - [ ] Battery calibration: Improve voltage-to-percentage estimation.
 - [ ] YouTube downloader: Verify successful completion of full playlist download following the filesystem naming fix.
 - [ ] YouTube downloader: Revisit yt-dlp/Deno JavaScript warnings if downloads begin failing.
@@ -62,7 +62,15 @@ USB file transfer — During OTR development
 - [ ] Review theme flexibility and consistency.
 - [ ] Redesign configuration file for shared audio structure.
 - [ ] Remove Games from the Main menu.
-9. Low-priority enhancements
+9. Application-wide diagnostic logging
+- [ ] Timestamped log entries with severity levels (INFO, WARNING, ERROR, DEBUG).
+- [ ] Exception details and full stack traces.
+- [ ] Significant playback, navigation, import and download events.
+- [ ] Hardware and MPD communication errors.
+- [ ] Persistent logs that survive application crashes and reboots.
+- [ ] Automatic log rotation to prevent filling the SD card.
+- [ ] Configurable logging verbosity
+10. Low-priority enhancements
 - [ ] YouTube downloader progress screen.
   - Overall playlist progress.
   - Current artist and track.
@@ -72,7 +80,7 @@ USB file transfer — During OTR development
 - [ ] Optional background downloading with normal piPod operation.
 - [ ] Bluetooth headphone support.
 - [ ] Potential podcast support.
-10. Post-v1.0
+11. Post-v1.0
 - [ ] Review and refactor code for maintainability.
 - [ ] Update architecture and hardware documentation.
 - [ ] Clean up obsolete code.
