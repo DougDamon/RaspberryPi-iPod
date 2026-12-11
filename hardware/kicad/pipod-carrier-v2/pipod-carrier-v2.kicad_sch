@@ -128,7 +128,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector_Generic:Conn_01x02"
+		(symbol "Connector_Generic:Conn_01x04"
 			(pin_names
 				(offset 1.016)
 				(hide yes)
@@ -139,7 +139,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "J"
-				(at 0 2.54 0)
+				(at 0 5.08 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -148,8 +148,8 @@
 					)
 				)
 			)
-			(property "Value" "Conn_01x02"
-				(at 0 -5.08 0)
+			(property "Value" "Conn_01x04"
+				(at 0 -7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -180,7 +180,7 @@
 					)
 				)
 			)
-			(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -213,16 +213,27 @@
 					)
 				)
 			)
-			(symbol "Conn_01x02_1_1"
+			(symbol "Conn_01x04_1_1"
 				(rectangle
-					(start -1.27 1.27)
-					(end 1.27 -3.81)
+					(start -1.27 3.81)
+					(end 1.27 -6.35)
 					(stroke
 						(width 0.254)
 						(type default)
 					)
 					(fill
 						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
 					)
 				)
 				(rectangle
@@ -247,8 +258,19 @@
 						(type none)
 					)
 				)
+				(rectangle
+					(start -1.27 -4.953)
+					(end 0 -5.207)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
 				(pin passive line
-					(at -5.08 0 0)
+					(at -5.08 2.54 0)
 					(length 3.81)
 					(name "Pin_1"
 						(effects
@@ -266,7 +288,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 -2.54 0)
+					(at -5.08 0 0)
 					(length 3.81)
 					(name "Pin_2"
 						(effects
@@ -276,6 +298,42 @@
 						)
 					)
 					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 3.81)
+					(name "Pin_4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -3313,6 +3371,12 @@
 		(uuid "10a43045-3342-422d-8114-816e5203ea6e")
 	)
 	(junction
+		(at 31.75 22.86)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "12198776-64bd-49c0-82d7-ba6405f4105c")
+	)
+	(junction
 		(at 153.67 100.33)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3481,6 +3545,12 @@
 		(uuid "c3798254-0178-4dca-9ee4-1b5cf0f85852")
 	)
 	(junction
+		(at 121.92 55.88)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "c5c9b679-c8dd-432c-9741-856ac17d1d0b")
+	)
+	(junction
 		(at 152.4 111.76)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3539,10 +3609,6 @@
 	(no_connect
 		(at 121.92 124.46)
 		(uuid "042917c0-a35d-47d6-83a3-e66897565928")
-	)
-	(no_connect
-		(at 121.92 55.88)
-		(uuid "080669ee-e604-4edc-8d01-6e8e94f8383a")
 	)
 	(no_connect
 		(at 121.92 144.78)
@@ -3629,8 +3695,8 @@
 		(uuid "c4eb7125-8741-4a5d-9aa5-44c1d34ad58c")
 	)
 	(no_connect
-		(at 152.4 149.86)
-		(uuid "cd264cc1-2592-4b56-960f-9ab4ad6f0073")
+		(at 95.25 35.56)
+		(uuid "c9889391-775f-46b9-b99f-bab4e716f00d")
 	)
 	(no_connect
 		(at 116.84 55.88)
@@ -3779,6 +3845,16 @@
 			(type default)
 		)
 		(uuid "0cc231b6-5e70-4d93-ae7f-4935dca20b7f")
+	)
+	(wire
+		(pts
+			(xy 31.75 22.86) (xy 38.1 22.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0d0a52c3-f353-4f16-9ab3-f90d43176b4b")
 	)
 	(wire
 		(pts
@@ -4052,6 +4128,16 @@
 	)
 	(wire
 		(pts
+			(xy 191.77 36.83) (xy 191.77 91.44)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "21f5c8fa-7786-484c-a74e-91a9861da596")
+	)
+	(wire
+		(pts
 			(xy 96.52 77.47) (xy 96.52 83.82)
 		)
 		(stroke
@@ -4242,7 +4328,7 @@
 	)
 	(wire
 		(pts
-			(xy 191.77 36.83) (xy 191.77 91.44)
+			(xy 207.01 24.13) (xy 207.01 149.86)
 		)
 		(stroke
 			(width 0)
@@ -4592,6 +4678,16 @@
 	)
 	(wire
 		(pts
+			(xy 34.29 25.4) (xy 38.1 25.4)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "64f5c986-2866-4a96-bdc8-2b90d04e48eb")
+	)
+	(wire
+		(pts
 			(xy 57.15 181.61) (xy 57.15 45.72)
 		)
 		(stroke
@@ -4822,6 +4918,26 @@
 	)
 	(wire
 		(pts
+			(xy 152.4 149.86) (xy 207.01 149.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7f0fada0-e49e-4bbc-b3c5-ceb2e964e79f")
+	)
+	(wire
+		(pts
+			(xy 121.92 71.12) (xy 121.92 55.88)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "81076f6b-4aa1-4e45-8302-368ae7fcd5d7")
+	)
+	(wire
+		(pts
 			(xy 152.4 111.76) (xy 156.21 111.76)
 		)
 		(stroke
@@ -4912,7 +5028,7 @@
 	)
 	(wire
 		(pts
-			(xy 172.72 55.88) (xy 173.99 55.88)
+			(xy 172.72 55.88) (xy 177.8 55.88)
 		)
 		(stroke
 			(width 0)
@@ -5132,6 +5248,16 @@
 	)
 	(wire
 		(pts
+			(xy 114.3 71.12) (xy 121.92 71.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9dc7d21b-3d0a-4026-b5ac-56cf6603adf1")
+	)
+	(wire
+		(pts
 			(xy 158.75 116.84) (xy 152.4 116.84)
 		)
 		(stroke
@@ -5202,6 +5328,16 @@
 	)
 	(wire
 		(pts
+			(xy 34.29 30.48) (xy 38.1 30.48)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ad600404-ae1f-4297-be61-d27a823a2cb3")
+	)
+	(wire
+		(pts
 			(xy 119.38 46.99) (xy 119.38 55.88)
 		)
 		(stroke
@@ -5252,16 +5388,6 @@
 	)
 	(wire
 		(pts
-			(xy 35.56 27.94) (xy 38.1 27.94)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b2a14c85-bff3-42e1-a533-fb8d2382bd67")
-	)
-	(wire
-		(pts
 			(xy 161.29 96.52) (xy 161.29 124.46)
 		)
 		(stroke
@@ -5299,6 +5425,16 @@
 			(type default)
 		)
 		(uuid "b7b53fea-eebb-47ce-9d9b-e18ef078c192")
+	)
+	(wire
+		(pts
+			(xy 121.92 55.88) (xy 121.92 24.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ba1cce62-7af1-47f2-9cd1-80ac617e11f9")
 	)
 	(wire
 		(pts
@@ -5422,6 +5558,16 @@
 	)
 	(wire
 		(pts
+			(xy 121.92 24.13) (xy 207.01 24.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cacaee64-5ce7-4300-b9c3-b61c03478e48")
+	)
+	(wire
+		(pts
 			(xy 128.27 77.47) (xy 121.92 77.47)
 		)
 		(stroke
@@ -5449,6 +5595,16 @@
 			(type default)
 		)
 		(uuid "cfd108f8-1186-47ad-9973-ddc4f99b44db")
+	)
+	(wire
+		(pts
+			(xy 31.75 27.94) (xy 38.1 27.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cfdd79d2-c345-4f3d-b1df-30914ac5122b")
 	)
 	(wire
 		(pts
@@ -5872,16 +6028,6 @@
 	)
 	(wire
 		(pts
-			(xy 35.56 25.4) (xy 38.1 25.4)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ff71b27f-5a00-407c-b24c-a43f58ea333d")
-	)
-	(wire
-		(pts
 			(xy 97.79 110.49) (xy 106.68 110.49)
 		)
 		(stroke
@@ -5909,6 +6055,16 @@
 			(justify left bottom)
 		)
 		(uuid "0cdd022f-0d85-42b7-8cc3-e5cce2a0d47d")
+	)
+	(label "3V3"
+		(at 34.29 25.4 0)
+		(effects
+			(font
+				(size 0.762 0.762)
+			)
+			(justify left bottom)
+		)
+		(uuid "32cd1d1f-dc65-46f4-b948-6caec2844334")
 	)
 	(label "TFT_CE0"
 		(at 95.25 33.02 0)
@@ -6030,15 +6186,15 @@
 		)
 		(uuid "8de9dcbf-c3e1-459c-9022-d1798e04ddcb")
 	)
-	(label "3V3"
-		(at 35.56 27.94 0)
+	(label "5V"
+		(at 34.29 30.48 0)
 		(effects
 			(font
 				(size 0.762 0.762)
 			)
 			(justify left bottom)
 		)
-		(uuid "93015eac-593d-4689-b122-56dc9b8c4285")
+		(uuid "9d202f59-13f9-4833-89b2-18c62dd1fa20")
 	)
 	(label "TFT_SCLK"
 		(at 74.93 33.02 0)
@@ -6050,16 +6206,6 @@
 		)
 		(uuid "a7af940e-21f7-47a3-9ed0-2a1720314689")
 	)
-	(label "TFT_BTN1"
-		(at 95.25 22.86 0)
-		(effects
-			(font
-				(size 0.762 0.762)
-			)
-			(justify left bottom)
-		)
-		(uuid "b2942f99-63e2-4ea4-bb10-0f7d104cfef1")
-	)
 	(label "TFT_CE0"
 		(at 146.05 74.93 0)
 		(effects
@@ -6069,6 +6215,26 @@
 			(justify left bottom)
 		)
 		(uuid "b487e0b3-ad1d-4f2e-81a6-17ad2347ccea")
+	)
+	(label "TFT_BL"
+		(at 114.3 71.12 0)
+		(effects
+			(font
+				(size 0.762 0.762)
+			)
+			(justify left bottom)
+		)
+		(uuid "c2c05390-3a34-4fef-9c4b-db216f6ac5cc")
+	)
+	(label "TFT_BL"
+		(at 95.25 22.86 0)
+		(effects
+			(font
+				(size 0.762 0.762)
+			)
+			(justify left bottom)
+		)
+		(uuid "cffe71fe-508c-49bb-a405-262b95b07c89")
 	)
 	(label "TFT_CE1"
 		(at 74.93 35.56 0)
@@ -6100,26 +6266,6 @@
 		)
 		(uuid "d665b6a4-63ec-42c4-9735-78a945a0f956")
 	)
-	(label "5V"
-		(at 74.93 22.86 0)
-		(effects
-			(font
-				(size 0.762 0.762)
-			)
-			(justify left bottom)
-		)
-		(uuid "d81ae598-df93-4f41-b66d-4c3ae0f5e6c2")
-	)
-	(label "GND"
-		(at 95.25 35.56 0)
-		(effects
-			(font
-				(size 0.762 0.762)
-			)
-			(justify left bottom)
-		)
-		(uuid "d8d033ad-8f49-40e4-9024-723ef14e1fa7")
-	)
 	(label "TFT_DC"
 		(at 129.54 72.39 0)
 		(effects
@@ -6129,16 +6275,6 @@
 			(justify left bottom)
 		)
 		(uuid "db34d904-9f69-4ded-b66a-5170b8de935c")
-	)
-	(label "GND"
-		(at 101.6 83.82 0)
-		(effects
-			(font
-				(size 0.762 0.762)
-			)
-			(justify left bottom)
-		)
-		(uuid "dd6fa6fb-603e-4484-89a1-d61cf17c4d19")
 	)
 	(label "TFT_BTN3"
 		(at 74.93 27.94 0)
@@ -6150,25 +6286,15 @@
 		)
 		(uuid "de799c56-175a-439d-ab7e-612d5e792a00")
 	)
-	(label "GND"
-		(at 35.56 25.4 0)
+	(label "TFT_BTN1"
+		(at 74.93 22.86 0)
 		(effects
 			(font
 				(size 0.762 0.762)
 			)
 			(justify left bottom)
 		)
-		(uuid "ec955348-cb41-492e-85dc-9e22a4bce91e")
-	)
-	(label "GND"
-		(at 173.99 55.88 0)
-		(effects
-			(font
-				(size 0.762 0.762)
-			)
-			(justify left bottom)
-		)
-		(uuid "ee2ac8d3-dd0b-483a-b72c-301bd6df5308")
+		(uuid "f56978df-24cd-47be-a1f1-541d8d1a80e0")
 	)
 	(label "TFT_MISO"
 		(at 95.25 30.48 0)
@@ -6179,6 +6305,83 @@
 			(justify left bottom)
 		)
 		(uuid "fb532a64-4e28-44eb-94ab-c22edeeac4e7")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 31.75 27.94 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "0e425421-0b7a-40c1-ba8b-3858e686b7e8")
+		(property "Reference" "#PWR07"
+			(at 31.75 34.29 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 35.306 27.178 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 31.75 27.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 31.75 27.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 31.75 27.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "4873ae54-bbe0-4b37-9f64-e6df594c2997")
+		)
+		(instances
+			(project "pipod-carrier-v2"
+				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
+					(reference "#PWR07")
+					(unit 1)
+				)
+			)
+		)
 	)
 	(symbol
 		(lib_id "pipod_symbols:TPA6132_Breakout")
@@ -6515,6 +6718,160 @@
 			(project "pipod-carrier-v2"
 				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
 					(reference "#PWR02")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 177.8 55.88 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2b4d72e8-a3b3-4deb-a91b-385364556c22")
+		(property "Reference" "#PWR010"
+			(at 177.8 62.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 175.514 54.864 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 177.8 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 177.8 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 177.8 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "28588a4d-8630-45b7-a19f-d8ef955bf582")
+		)
+		(instances
+			(project "pipod-carrier-v2"
+				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
+					(reference "#PWR010")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 31.75 22.86 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2bd31f57-934e-42fe-b6e1-9446a34e8f01")
+		(property "Reference" "#PWR06"
+			(at 31.75 29.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 35.306 22.098 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 31.75 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 31.75 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 31.75 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "dec481bf-8093-4868-86ee-7b788c76808e")
+		)
+		(instances
+			(project "pipod-carrier-v2"
+				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
+					(reference "#PWR06")
 					(unit 1)
 				)
 			)
@@ -6979,7 +7336,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Module:Raspberry_Pi_Zero_Socketed_THT_FaceDown_MountingHoles"
+		(property "Footprint" "pipod_footprints:Raspberry_Pi_Zero_2W_Adafruit_2187_Reverse"
 			(at 137.16 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -7463,6 +7820,83 @@
 		)
 	)
 	(symbol
+		(lib_id "power:GND")
+		(at 101.6 83.82 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "68cded1c-a30f-40ad-a0ca-6c334cfc83a0")
+		(property "Reference" "#PWR09"
+			(at 101.6 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 99.314 83.058 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 101.6 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 101.6 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 101.6 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "88d6a3d6-93c8-4955-994e-42a848dc6c57")
+		)
+		(instances
+			(project "pipod-carrier-v2"
+				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
+					(reference "#PWR09")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Switch:SW_Push")
 		(at 27.94 133.35 0)
 		(unit 1)
@@ -7774,7 +8208,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x02")
+		(lib_id "Connector_Generic:Conn_01x04")
 		(at 43.18 25.4 0)
 		(unit 1)
 		(body_style 1)
@@ -7796,7 +8230,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Display 3v3"
+		(property "Value" "Display Power"
 			(at 45.72 27.9399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7807,7 +8241,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
+		(property "Footprint" "Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical"
 			(at 43.18 25.4 0)
 			(hide yes)
 			(show_name no)
@@ -7829,7 +8263,7 @@
 				)
 			)
 		)
-		(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
 			(at 43.18 25.4 0)
 			(hide yes)
 			(show_name no)
@@ -7845,6 +8279,12 @@
 		)
 		(pin "2"
 			(uuid "41e2a2e3-34aa-487e-8772-b94f68963695")
+		)
+		(pin "4"
+			(uuid "81e6609d-4ef3-403b-9e12-a07e7bb192cd")
+		)
+		(pin "3"
+			(uuid "3c9b1e7e-5eda-49c4-bfab-6c6424b5fba2")
 		)
 		(instances
 			(project "pipod-carrier-v2"
@@ -7927,6 +8367,84 @@
 			(project "pipod-carrier-v2"
 				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
 					(reference "#PWR04")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 31.75 22.86 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e453e370-a806-4096-8737-b3deec832800")
+		(property "Reference" "#PWR08"
+			(at 31.75 29.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 35.56 27.432 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 31.75 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 31.75 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 31.75 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "c80dd653-c75a-4778-bffd-77814f8ec02a")
+		)
+		(instances
+			(project "pipod-carrier-v2"
+				(path "/7155fab1-9c9a-41b5-92ad-f730b415b976"
+					(reference "#PWR08")
 					(unit 1)
 				)
 			)
