@@ -9,7 +9,7 @@
 	(paper "USLetter")
 	(title_block
 		(title "Raspberry Pi Audio Player")
-		(rev ".01")
+		(rev ".04")
 	)
 	(layers
 		(0 "F.Cu" signal)
